@@ -1,5 +1,10 @@
 # BreakChopper for LUNA changelog
 
+## 0.2.0 beta
+
+- Speed: play the main loop at ½× or 2×, tape style (an octave down or up). The variations are made from the loop at that speed; each pool loop keeps its own speed, and it is saved with the session.
+- Pool: loops no longer spill out of the pool column, and the ✕ that removes a loop is now at the left of its row.
+
 ## 0.1.0 beta
 
 First beta, built on the BreakChopper web app's engine.

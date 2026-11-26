@@ -65,7 +65,31 @@
     const bpm = Number($('bpm').value);
     return bpm >= 20 && bpm <= 400 ? bpm : undefined;
   }
-  const loopBpm = (item) => (item && item.beats > 0 ? (60 * item.beats) / (item.data.length / item.data.sampleRate) : undefined);
+  /**
+   * A pool loop's sound at its Speed: tape style, so half speed is twice as long and an octave
+   * down, double speed half as long and an octave up. Everything plays, draws and chops this.
+   */
+  function sound(item) {
+    const speed = item?.speed ?? 1;
+    if (!item || speed === 1) return item?.data;
+    item.varispeed ??= {};
+    item.varispeed[speed] ??= varispeed(item.data, speed);
+    return item.varispeed[speed];
+  }
+  function varispeed(data, speed) {
+    const length = Math.max(1, Math.round(data.length / speed));
+    const channels = data.channels.map((input) => {
+      const out = new Float32Array(length);
+      for (let i = 0; i < length; i++) {
+        const at = i * speed, j = Math.floor(at), f = at - j;
+        out[i] = (input[j] ?? 0) * (1 - f) + (input[j + 1] ?? input[j] ?? 0) * f;
+      }
+      return out;
+    });
+    return { sampleRate: data.sampleRate, length, channels };
+  }
+  const SPEED_NAME = { 0.5: 'half speed', 1: '', 2: 'double speed' };
+  const loopBpm = (item) => { if (!item || !(item.beats > 0)) return undefined; const d = sound(item); return (60 * item.beats) / (d.length / d.sampleRate); };
   function sourceBpm() {
     return loopBpm(source);
   }
@@ -78,9 +102,9 @@
     }
     const target = targetBpm();
     const from = sourceBpm();
-    $('tempo-note').textContent = !source ? ''
-      : from ? `Loop plays at ${from.toFixed(1)} BPM; variations come out at ${target ? `${(Math.round(target * 100) / 100)} BPM` : 'its own tempo'}.`
-        : '';
+    const speed = SPEED_NAME[source?.speed ?? 1];
+    $('tempo-note').textContent = !source || !from ? ''
+      : `Loop plays at ${from.toFixed(1)} BPM${speed ? ` (${speed})` : ''}; variations come out at ${target ? `${Math.round(target * 100) / 100} BPM` : 'its own tempo'}.`;
     updateButtons();
   }
   $('follow').onchange = showTempo;
@@ -103,7 +127,7 @@
   $('beats').onchange = () => { setBeats(Number($('beats').value)); showLoopTempo(); };
   $('loop-bpm').onchange = () => {
     const bpm = Number($('loop-bpm').value);
-    if (source && bpm >= 20 && bpm <= 400) setBeats((bpm * (source.data.length / source.data.sampleRate)) / 60);
+    if (source && bpm >= 20 && bpm <= 400) setBeats((bpm * (sound(source).length / sound(source).sampleRate)) / 60);
     showLoopTempo();
   };
   $('detect').onclick = () => { if (source?.detected) { setBeats(source.detected.beats); showLoopTempo(); } };
@@ -138,8 +162,9 @@
     stop();
     source = item;
     showLoopTempo();
-    const seconds = item.data.length / item.data.sampleRate;
+    const seconds = sound(item).length / sound(item).sampleRate;
     $('source-name').textContent = item.name;
+    for (const b of document.querySelectorAll('#speed button')) b.classList.toggle('on', Number(b.dataset.speed) === (item.speed ?? 1));
     $('source-info').textContent = `${seconds.toFixed(2)} s · ${source.data.channels.length === 1 ? 'mono' : 'stereo'} · ${source.data.sampleRate / 1000} kHz${source.startTick !== undefined ? ' · from the session' : ''}`;
     drawMain();
     showPlaying();
@@ -196,17 +221,17 @@
       play.className = `play${on ? ' on' : ''}`;
       play.textContent = on ? '■' : '▶';
       play.title = on ? 'Stop' : 'Play this loop';
-      play.onclick = (event) => { event.stopPropagation(); toggle(`pool:${item.id}`, item.data); };
-      top.append(tick, play, name, x);
+      play.onclick = (event) => { event.stopPropagation(); toggle(`pool:${item.id}`, sound(item)); };
+      top.append(x, tick, play, name);
       const meta = document.createElement('div');
       meta.className = 'meta';
       const bpm = loopBpm(item);
-      meta.textContent = `${bpm ? `${bpm.toFixed(1)} BPM · ` : ''}${round2(item.beats)} beats`;
+      meta.textContent = `${bpm ? `${bpm.toFixed(1)} BPM · ` : ''}${round2(item.beats)} beats${(item.speed ?? 1) !== 1 ? ` · ${item.speed === 0.5 ? '½×' : '2×'}` : ''}`;
       const wave = document.createElement('canvas');
       wave.className = 'wave';
       wave.dataset.play = `pool:${item.id}`;
       row.append(top, meta, wave);
-      requestAnimationFrame(() => drawWave(wave, item.data, item === source ? 'var(--blue)' : 'var(--faint)'));
+      requestAnimationFrame(() => drawWave(wave, sound(item), item === source ? 'var(--blue)' : 'var(--faint)'));
       return row;
     }));
   }
@@ -331,7 +356,10 @@
     const ticked = pool.filter((item) => item.included);
     const members = mashup && ticked.length ? (ticked.includes(source) ? ticked : [source, ...ticked]) : [source];
     const mainBpm = loopBpm(source);
-    const recipe = { mainKey: source.key, mainBeats: source.beats, members: members.map((item) => ({ key: item.key, beats: item.beats })) };
+    const recipe = {
+      mainKey: source.key, mainBeats: source.beats, mainSpeed: source.speed ?? 1,
+      members: members.map((item) => ({ key: item.key, beats: item.beats, speed: item.speed ?? 1 })),
+    };
     const inputs = inputsFor(recipe);
     variations = [];
     editing = undefined;
@@ -341,7 +369,7 @@
       const options = {
         slices: Number($('slices').value), model, seed,
         character: Number($('character').value), glitchAmount: Number($('glitch').value),
-        targetLength: source.data.length,
+        targetLength: sound(source).length,
       };
       const plan = E.planVariation(inputs, options);
       const item = {
@@ -354,7 +382,8 @@
     }
     renderVariations();
     saveSoon();
-    status(`Generated ${variations.length} ${model} variations${members.length > 1 ? ` from ${members.length} loops` : ''}${target && from && Math.abs(target - from) >= 0.01 ? ` at ${Math.round(target * 100) / 100} BPM` : ''}. Seed ${baseSeed}.`);
+    const speedName = SPEED_NAME[source.speed ?? 1];
+    status(`Generated ${variations.length} ${model} variation${variations.length === 1 ? '' : 's'}${members.length > 1 ? ` from ${members.length} loops` : ''}${speedName ? ` from the loop at ${speedName}` : ''}${target && from && Math.abs(target - from) >= 0.01 ? ` at ${Math.round(target * 100) / 100} BPM` : ''}. Seed ${baseSeed}.`);
   });
 
   /**
@@ -370,13 +399,15 @@
     const main = find(recipe.mainKey);
     if (!main) throw new Error('A loop these variations were made from is no longer in the pool.');
     const bpmOf = (data, beats) => (beats > 0 ? (60 * beats) / (data.length / data.sampleRate) : undefined);
-    const mainBpm = bpmOf(main.data, recipe.mainBeats);
-    const inputs = recipe.members.map(({ key, beats }) => {
+    const at = (item, speed) => sound({ ...item, speed: speed ?? 1, varispeed: item.varispeed ??= {} });
+    const mainBpm = bpmOf(at(main, recipe.mainSpeed), recipe.mainBeats);
+    const inputs = recipe.members.map(({ key, beats, speed }) => {
       const item = find(key);
       if (!item) throw new Error('A loop these variations were made from is no longer in the pool.');
-      const bpm = bpmOf(item.data, beats);
-      if (key === recipe.mainKey || !bpm || !mainBpm || Math.abs(bpm - mainBpm) < 0.01) return item.data;
-      return E.timeStretchAudio(item.data, Math.round(item.data.length * bpm / mainBpm));
+      const data = at(item, speed);
+      const bpm = bpmOf(data, beats);
+      if (key === recipe.mainKey || !bpm || !mainBpm || Math.abs(bpm - mainBpm) < 0.01) return data;
+      return E.timeStretchAudio(data, Math.round(data.length * bpm / mainBpm));
     });
     inputCache.set(id, inputs);
     return inputs;
@@ -651,8 +682,20 @@
     showPlaying();
     moveCursor(); // hide the lines
   }
-  $('source-wave').onclick = () => source && toggle(`pool:${source.id}`, source.data);
-  $('play-main').onclick = () => source && toggle(`pool:${source.id}`, source.data);
+  $('source-wave').onclick = () => source && toggle(`pool:${source.id}`, sound(source));
+  $('play-main').onclick = () => source && toggle(`pool:${source.id}`, sound(source));
+  // Speed: the main loop at half, normal or double speed (tape style). It plays, draws and chops
+  // at that speed, so the variations are made from it too.
+  for (const button of document.querySelectorAll('#speed button')) {
+    button.onclick = () => {
+      if (!source) return;
+      const wasPlaying = playing?.id === `pool:${source.id}`;
+      source.speed = Number(button.dataset.speed);
+      selectLoop(source.id);
+      if (wasPlaying) toggle(`pool:${source.id}`, sound(source));
+      saveSoon();
+    };
+  }
   // Closing the window (or LUNA hiding it) stops the sound.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'hidden') return;
@@ -789,9 +832,9 @@
   function drawMain() {
     if (!source) return drawWave($('source-wave'), null);
     let slices;
-    try { slices = E.sliceStarts(source.data, Number($('slices').value), $('model').value); } catch { slices = undefined; }
+    try { slices = E.sliceStarts(sound(source), Number($('slices').value), $('model').value); } catch { slices = undefined; }
     $('source-wave').dataset.play = `pool:${source.id}`;
-    drawWave($('source-wave'), source.data, 'var(--blue)', { beats: source.beats, slices });
+    drawWave($('source-wave'), sound(source), 'var(--blue)', { beats: source.beats, slices });
   }
   addEventListener('resize', () => { drawMain(); renderPool(); renderVariations(); });
 
@@ -819,7 +862,7 @@
     return {
       settings,
       main: source?.key,
-      pool: kept.map(({ key, name, beats, included, path, startNs, stopNs, startTick, clipId }) => ({ key, name, beats, included, path, startNs, stopNs, startTick, clipId })),
+      pool: kept.map(({ key, name, beats, included, path, startNs, stopNs, startTick, clipId, speed }) => ({ key, name, beats, included, path, startNs, stopNs, startTick, clipId, speed })),
       variations: variations
         .filter((v) => v.recipe.members.every((m) => keys.has(m.key)))
         .map(({ id, name, seed, selected, beats, recipe, options, plan, original, from, target, region }) => ({ id, name, seed, selected, beats, recipe, options, plan, original, from, target, region })),
@@ -851,7 +894,7 @@
       for (const saved of state.pool ?? []) {
         try {
           const read = await readPath(saved.path, saved);
-          pool.push({ ...read, key: saved.key, name: saved.name, beats: saved.beats, included: saved.included, detected: L.detectTempo(read.data), id: `${Date.now()}-${pool.length}` });
+          pool.push({ ...read, key: saved.key, name: saved.name, beats: saved.beats, included: saved.included, speed: saved.speed ?? 1, detected: L.detectTempo(read.data), id: `${Date.now()}-${pool.length}` });
         } catch { missing.push(saved.name); }
       }
       const main = pool.find((item) => item.key === state.main) ?? pool[0];

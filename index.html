@@ -19,9 +19,11 @@
       font: 13px/1.4 "Space Grotesk", -apple-system, sans-serif; padding: 12px 14px 10px; }
     .layout { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 10px; }
     #pool { display: flex; flex-direction: column; min-height: 0; }
-    #pool-list { display: grid; gap: 5px; overflow-y: auto; max-height: 640px; align-content: start; }
+    #pool-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; overflow-y: auto; overflow-x: hidden; max-height: 640px; align-content: start; }
+    .layout > * { min-width: 0; }
     #pool.hot { outline: 1px dashed var(--blue); outline-offset: -1px; }
-    .loop { border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; cursor: pointer; background: #0f0e14; }
+    .loop { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 7px; padding: 5px 6px; cursor: pointer; background: #0f0e14; }
+    canvas.wave { max-width: 100%; }
     .loop.main { border-color: var(--blue); }
     .loop .top { display: flex; align-items: center; gap: 5px; }
     .loop .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
@@ -52,6 +54,9 @@
       padding: 4px 6px; font: 12px var(--mono); }
     input[type=number] { width: 64px; }
     #model { width: 140px; }
+    .seg { display: inline-flex; } .seg button { border-radius: 0; margin-left: -1px; padding: 3px 10px; font: 12px var(--mono); }
+    .seg button:first-child { border-radius: 6px 0 0 6px; } .seg button:last-child { border-radius: 0 6px 6px 0; }
+    .seg button.on { background: var(--blue-deep); border-color: var(--blue); color: #fff; position: relative; }
     input[type=range] { accent-color: var(--blue); width: 110px; }
     input:disabled { opacity: .45; }
     button { background: #1d1b25; color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; font: 500 12px "Space Grotesk", sans-serif; cursor: pointer; }
@@ -60,13 +65,13 @@
     button.primary { background: var(--blue); color: #0d0c11; border-color: var(--blue); font-weight: 600; }
     .switch { display: flex; align-items: center; gap: 6px; }
     #tempo-note, #model-note { color: var(--faint); font-size: 11px; }
-    #variations { display: grid; gap: 6px; max-height: 270px; overflow-y: auto; }
-    .var { display: grid; grid-template-columns: auto 34px 1fr 22px; gap: 8px; align-items: center; }
+    #variations { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 270px; overflow-y: auto; }
+    .var { display: grid; grid-template-columns: auto 34px minmax(0, 1fr) 22px; gap: 8px; align-items: center; }
     .var .x { border: 0; background: none; color: var(--faint); padding: 0; font-size: 13px; }
     .var .x:hover { color: var(--danger); }
     .play { width: 34px; padding: 4px 0; }
     .play.on { border-color: var(--amber); color: var(--amber); }
-    .mainwave { display: grid; grid-template-columns: 34px 1fr; gap: 8px; align-items: center; margin-top: 8px; }
+    .mainwave { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 8px; align-items: center; margin-top: 8px; }
     .mainwave canvas.wave { margin-top: 0; }
     .loop .play { width: 24px; padding: 1px 0; font-size: 10px; }
     .var canvas.wave { height: 40px; margin: 0; }
@@ -124,6 +129,12 @@
     <div class="mainwave">
       <button id="play-main" class="play" title="Play or stop the main loop (it loops)" disabled>▶</button>
       <canvas class="wave" id="source-wave" title="Play or stop the main loop"></canvas>
+    </div>
+    <div class="row" style="margin-top:6px">
+      <span class="muted" style="font-size:12px">Speed</span>
+      <div id="speed" class="seg" title="Tape style: half speed is twice as long and an octave down. Variations are made from the loop at this speed.">
+        <button data-speed="0.5">½×</button><button data-speed="1" class="on">1×</button><button data-speed="2">2×</button>
+      </div>
     </div>
   </section>
 

@@ -63,6 +63,9 @@
       <p>An evenly played beat sounds the same at half or double speed, so a half-time groove may be read at double tempo. Type the right tempo, or the right number of beats, to override it; <b>Detect</b> goes back. If the grid lines don't sit on the drums, this is the setting to fix.</p>
       <h2>The output tempo</h2>
       <p>With <b>Session tempo</b> on, variations come out at the session's tempo where the loop sits (or at the playhead). Turn it off to type your own Output BPM.</p>
+      <h2>Speed</h2>
+      <p>Under the main loop, <b>½×</b> and <b>2×</b> play it at half or double speed, tape style: half speed is twice as long and an octave down, double speed half as long and an octave up. The loop's tempo changes with it (a 100 BPM loop at ½× is 50 BPM), and the variations are made from the loop at that speed. With Session tempo on, they're then fitted to the session's tempo, keeping the new pitch; turn Session tempo off to keep the slower or faster groove.</p>
+      <h2>Retiming</h2>
       <p>When the loop's tempo and the output tempo differ, variations are retimed with short overlapping audio windows, which keeps the pitch while changing the length. Moderate changes sound cleanest; extreme ones add texture. When they match, the audio isn't processed at all.</p>`,
 
     'Chop models': () => `

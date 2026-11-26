@@ -1,1 +1,1 @@
-globalThis.BREAKCHOPPER = { version: '0.1.0', stage: 'beta' };
+globalThis.BREAKCHOPPER = { version: '0.2.0', stage: 'beta' };
