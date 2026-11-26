@@ -1,0 +1,25 @@
+{
+  "package_name": "BreakChopper",
+  "id": "com.eventfieldaudio.breakchopper.luna",
+  "title": "BreakChopper",
+  "version": "0.1.0",
+  "manufacturer": "EventField Audio",
+  "description": "Beta. Chop, rearrange and regenerate breakbeats from a loop in your session, in time with LUNA's tempo, and send the variations back as playlists on a new track.",
+  "categories": [
+    "Create",
+    "Editing"
+  ],
+  "sdk_version": "3.1.2",
+  "min_luna_version": "3.1.1",
+  "engines": [
+    "luna"
+  ],
+  "html": "index.html",
+  "icon": "assets/BreakChopperIcon.png",
+  "target": "window",
+  "floating": true,
+  "show_with_session": false,
+  "unload_on_close": true,
+  "width": 860,
+  "height": 940
+}
